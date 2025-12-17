@@ -26,40 +26,6 @@ from devices.uart.uart_checker import Uart_checker
 import gvsoc.runner
 from gapylib.chips.pulp.flash import *
 
-def update_cluster_config(cluster_config_file: str="pulp/chips/pulp_open/cluster.json", cores_per_cluster: int=8, l1_size_kb: int=64):
-    try:
-        with open(cluster_config_file, 'r') as f:
-            config = json.load(f)
-            # Update num cores, +1 due to the control core
-            config["nb_pe"] = cores_per_cluster + 1
-            # Update L1 size
-            config["l1"]["mapping"]["size"] = l1_size_kb * 1024
-
-            new_cluster_config_file = cluster_config_file[:-5] + "_tmp.json"
-            with open(new_cluster_config_file, 'w') as f:
-                json.dump(config, f, indent=4)
-            return new_cluster_config_file
-    except Exception as e:
-        print(f"Error updating cluster config: {e}")
-        return cluster_config_file
-
-def update_soc_config(soc_config_file: str="pulp/chips/pulp_open/soc.json", l2_size_kb: int=512, l2_num_banks: int=4):
-    try:
-        with open(soc_config_file, 'r') as f:
-            config = json.load(f)
-            config["l2"]["size"] = l2_size_kb * 1024
-            config["l2"]["shared"]["mapping"]["size"] = (l2_size_kb * 1024) - (0x00008000 * 2) # 2 banks of 32kB for L2 priv
-            config["l2"]["shared"]["nb_banks"] = l2_num_banks
-
-            new_soc_config_file = soc_config_file[:-5] + "_tmp.json"
-            with open(new_soc_config_file, 'w') as f:
-                json.dump(config, f, indent=4)
-            return new_soc_config_file
-    except Exception as e:
-        print(f"Error updating soc config: {e}")
-        return soc_config_file
-    
-
 class Palloy(st.Component):
 
     def __init__(self, parent, name, parser, options, use_ddr=False):
@@ -69,8 +35,8 @@ class Palloy(st.Component):
         rom_kb = 8 * 1024
         ram_kb = 8 * 1024
         flash_kb = 64 * 1024
-        soc_config_file = 'pulp/chips/pulp_open/soc.json'
-        cluster_config_file = 'pulp/chips/pulp_open/cluster.json'
+        soc_config_file = 'pulp/chips/pulp_open/soc.new.json'
+        cluster_config_file = 'pulp/chips/pulp_open/cluster.new.json'
 
         if parser is not None:
             [args, unknown] = parser.parse_known_args()
@@ -84,18 +50,6 @@ class Palloy(st.Component):
                 elif arg_name is not None:
                     kwargs[arg_name]=unkw if not unkw.isnumeric() else int(unkw)
                     arg_name=None
-            breakpoint()
-            ram_kb = kwargs.get("ram_kb", 8 * 1024)
-            cores_per_cluster = kwargs.get("cores_per_cluster", 8)
-            num_clusters = kwargs.get("num_clusters", 1)
-            flash_kb = kwargs.get("flash_kb", 64 * 1024)
-            rom_kb = kwargs.get("rom_kb", 8 * 1024)
-            l1_size_kb = kwargs.get("l1_size_kb", 64)
-            l2_size_kb = kwargs.get("l2_size_kb", 512)
-            l2_num_banks = kwargs.get("l2_num_banks", 4)
-            cluster_config_file = update_cluster_config(cluster_config_file, cores_per_cluster, l1_size_kb)
-            soc_config_file = update_soc_config(soc_config_file, l2_size_kb, l2_num_banks)
-
 
         # Pulp
         pulp = Pulp_open(
